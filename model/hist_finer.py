@@ -19,6 +19,7 @@ import time
 import datetime
 
 # This script performs grid search hyperparameter tuning for a number of alogrithms and reports the cross validated results
+print("SCRIPT STARTED")
 
 RANDOM_STATE = 42
 np.random.seed(RANDOM_STATE)
@@ -45,68 +46,31 @@ scaler = MinMaxScaler()
 
 """
 excluded from inital tests due to necessary compute
-'model__min_samples_split': [3, 6, 9, None], 
-'model__min_samples_leaf': [3, 6, 9, None],
+
 """
-
-models = [
-    # donzo
-    {
-        "model": Pipeline(steps=[("scaler", scaler), ("model", SVC(class_weight="balanced"))]),
-        "params": {
-            "model__C": [0.001, 0.01, 0.1, 1, 10, 100, 1000],
-            "model__kernel": ["rbf", "poly","sigmoid"],
-            "model__gamma": ["scale", "auto", 0.001, 0.01, 0.1, 1, 10, 100],
-            "model__degree": [2, 3, 4, 5],
-        },
-    },
-    {
-
-        # donzo
-        "model": ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", RandomForestClassifier(n_jobs=-1))]),
-        "params": { # top two are the most important
-            'model__n_estimators': [100, 500, 1000, 2000], 
-            'model__max_features': ['sqrt', 'log2', None, 100, 220], 
-            'model__max_depth': [10, 20, 50, 100, None]
-        }
-    },
+# extra experiments - a proper hist run, a balanced no sampling gb and rf run
+models = [    
     # donzo
     {
-    "model": ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", HistGradientBoostingClassifier(early_stopping=True))]) ,
+    # getting rid of the max iter in favour of early stopping
+    "model": ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", HistGradientBoostingClassifier())]) ,
     "params": {
-        "model__max_iter": [10, 100, 500, 1000],
-        "model__learning_rate": [0.001, 0.01, 0.1, 1],
-        "model__max_depth": [25, 50, 75, None],
-    }
+        "model__learning_rate": [0.05, 0.1, 0.3, 0.5],
+        "model__max_depth": [65, 75, 80, 100],
+        'model__max_leaf_nodes': [36, 41, 45],
+        'model__min_samples_leaf': [15, 20, 25],
+        "model__max_iter": [750, 1000, 1250, 1500],
+        "model__early_stopping": [True, False]
+        }
     },
-
-    #donzo
-    {
-    "model": Pipeline(steps=[("scaler", scaler), ("model", LogisticRegression(n_jobs=-1, max_iter=1000, class_weight="balanced"))]) ,
-    "params": {
-        "model__C": np.logspace(-4, 4, 20),
-        'model__solver': ['lbfgs','newton-cg','liblinear','sag','saga'],
-        "model__penalty": ['l1', 'l2', 'elasticnet', 'none'],
-    }
-    },
-    {
-    "model": ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", MLPClassifier(max_iter=1000))]) ,
-    "params": {
-        'model__hidden_layer_sizes': [(300,), (300, 200), (300,200,100)],
-        'model__activation': ['tanh', 'relu'],
-        'model__solver': ['sgd', 'adam'],
-        'model__alpha': [0.0001, 0.001, 0.01, 0.1],
-        'model__learning_rate': ['constant','adaptive'],
-    }
-    }
 ]
 
 # import data using util
 data = get_data()
-idx, x, y, genes = split_data(data)
+idx, x, y, genes = split_data(data) 
 
 # get rid of test data
-x_train, x_test, y_train, y_test = train_test_split(x, y, test_size = 0.20, stratify=y)
+x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.20, stratify=y)
 
 total_start = time.time()
 
@@ -160,8 +124,3 @@ try:
     print(f"Total tuning time: {duration_total}")
 except Exception as e:
     print(e)
-
-
-
-
-    

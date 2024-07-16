@@ -19,9 +19,30 @@ import time
 import datetime
 
 # This script performs grid search hyperparameter tuning for a number of alogrithms and reports the cross validated results
+print("SCRIPT STARTED")
 
 RANDOM_STATE = 42
 np.random.seed(RANDOM_STATE)
+
+# define sample strategy
+under_sample = {
+    0: 1000,
+    1: 1000,
+    2: 1000,
+}
+
+over_sample = {
+    3: 1000,
+    4: 1000,
+    5: 1000, 
+}
+
+# set up samplers and fit
+rus = RandomUnderSampler(sampling_strategy=under_sample)
+smt = SMOTE(sampling_strategy=over_sample)
+
+# data scaler and generic pipeleine
+scaler = MinMaxScaler()
 
 """
 excluded from inital tests due to necessary compute
@@ -30,9 +51,48 @@ excluded from inital tests due to necessary compute
 """
 
 models = [
+    {
+    #donzo
+    "model": ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", RandomForestClassifier(n_jobs=-1))]),
+    "params": { # top two are the most important
+        'model__n_estimators': [100, 500, 1000, 2000], 
+        'model__max_features': ['sqrt', 'log2', None, 100, 220], 
+        'model__max_depth': [10, 20, 50, 100, None]
+    }
+    },
+    # donzo
+    {
+    "model": ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", HistGradientBoostingClassifier())]) ,
+    "params": {
+        "model__learning_rate": [0.001, 0.01, 0.1, 1],
+        "model__max_depth": [25, 50, 75, None],
+        "model__max_iter": [100, 500, 1000]
+    }
+    },
+
+    #donzo
+    {
+    "model": Pipeline(steps=[("scaler", scaler), ("model", LogisticRegression(n_jobs=-1, class_weight="balanced"))]) ,
+    "params": {
+        "model__C": np.logspace(-4, 4, 20),
+        'model__solver': ['lbfgs','newton-cg','liblinear','sag','saga'],
+        "model__penalty": ['l1', 'l2', 'elasticnet', None],
+        "model__max_iter": [100, 500, 1000]
+
+    }
+    },
+    {
+    "model": ImbPipeline(steps=[("rus", rus), ("scaler", scaler), ("model", MLPClassifier())]) ,
+    "params": {
+        'model__hidden_layer_sizes': [(300,), (300, 200), (300,200,100)],
+        'model__alpha': [0.0001, 0.001, 0.01, 0.1],
+        'model__learning_rate': ['constant','adaptive'],
+        "model__max_iter": [200, 500, 1000]
+    }
+    },
     # donzo
-        {
-        "model": SVC(),
+    {
+        "model": Pipeline(steps=[("scaler", scaler), ("model", SVC(class_weight="balanced"))]),
         "params": {
             "model__C": [0.001, 0.01, 0.1, 1, 10, 100, 1000],
             "model__kernel": ["rbf", "poly","sigmoid"],
@@ -40,52 +100,11 @@ models = [
             "model__degree": [2, 3, 4, 5],
         },
     },
-    {
-        # donzo
-        "model": RandomForestClassifier(n_jobs=-1),
-        "params": { # top two are the most important
-            'model__n_estimators': [100, 500, 1000, 2000], 
-            'model__max_features': ['sqrt', 'log2', None, 100, 220], 
-            'model__max_depth': [10, 20, 50, 100, None]
-        }
-    },
-    # donzo
-    {
-    "model": HistGradientBoostingClassifier(early_stopping=True),
-    "params": {
-        "model__max_iter": [10, 100, 500, 1000],
-        "model__learning_rate": [0.001, 0.01, 0.1, 1],
-        "model__max_depth": [25, 50, 75, None],
-    }
-    },
-
-    #donzo
-    {
-    "model": LogisticRegression(n_jobs=-1, max_iter=1000),
-    "params": {
-        "model__C": np.logspace(-4, 4, 20),
-        'model__solver': ['lbfgs','newton-cg','liblinear','sag','saga'],
-        "model__penalty": ['l1', 'l2', 'elasticnet', 'none'],
-    }
-    },
-    {
-    "model": MLPClassifier(max_iter=1000),
-    "params": {
-        'model__hidden_layer_sizes': [(300,), (300, 200), (300,200,100)],
-        'model__activation': ['tanh', 'relu'],
-        'model__solver': ['sgd', 'adam'],
-        'model__alpha': [0.0001, 0.001, 0.01, 0.1],
-        'model__learning_rate': ['constant','adaptive'],
-    }
-    }
 ]
 
 # import data using util
 data = get_data()
 idx, x, y, genes = split_data(data)
-
-# data scaler and generic pipeleine
-scaler = MinMaxScaler()
 
 # get rid of test data
 x_train, x_test, y_train, y_test = train_test_split(x, y, test_size = 0.20, stratify=y)
@@ -105,11 +124,9 @@ for model in models:
 
     # try except to prevent long training runs failing because of an issue
     try:
-        clf = model["model"]
+        pipe = model["model"]
         params = model["params"]
-        
-        pipe = Pipeline(steps=[("scaler", scaler), ("model", clf)])
-        
+                
         # grid search to return results for a range of metrics and refit on accuracy
         grid_search = GridSearchCV(pipe, params, n_jobs=-1, scoring=scoring, refit="accuracy", cv=10)
         grid_search.fit(x_train, y_train)
@@ -133,6 +150,7 @@ for model in models:
         print(f"Recall: {results['mean_test_recall'][best_index]}")
         print(f"Balanced accuracy: {results['mean_test_balanced_accuracy'][best_index]}")
         print()
+
 
     except Exception as e:
         print(e)

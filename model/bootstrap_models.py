@@ -14,13 +14,14 @@ from sklearn.pipeline import Pipeline
 from utils import get_data, split_data
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
+from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, f1_score, precision_score, recall_score, balanced_accuracy_score
+from scipy.stats import beta
+from sklearn.utils import resample
 
-FILE_NAME = "trained_model.pkl"
+FILE_NAME = "bootstrap_models.pkl"
 RANDOM_STATE = 42
 
 np.random.seed(RANDOM_STATE)
-# define model to train
-model = HistGradientBoostingClassifier(learning_rate=0.1, max_depth=10, max_iter=1000, max_leaf_nodes=10, verbose=1)
 
 # import data using util
 data = get_data()
@@ -30,7 +31,7 @@ idx, x, y, genes = split_data(data)
 scaler = MinMaxScaler()
 
 # remove the test set
-x_train, x_test, y_train, y_test = train_test_split(x, y, test_size = 0.20, stratify=y)
+x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.20, stratify=y)
 
 # define sample strategy if necessary
 under_sample = {
@@ -48,18 +49,33 @@ over_sample = {
 # set up samplers and fit
 rus = RandomUnderSampler(sampling_strategy=under_sample)
 smt = SMOTE(sampling_strategy=over_sample)
-x_train, y_train = smt.fit_resample(x_train, y_train)
-x_train, y_train = rus.fit_resample(x_train, y_train)
 
 # set up pipeline and fit
-pipe = Pipeline(steps=[("scaler", scaler), ("model", model)])
-pipe.fit(x_train, y_train)
-print("TRAINING COMPLETE SAVING")
+n_bootstraps = 2
+n_samples = y_test.shape
+predictions = np.empty((n_bootstraps, n_samples[0]))
+
+models = []
+for i in range(n_bootstraps):
+    model = HistGradientBoostingClassifier(max_iter=1000, learning_rate=0.1, max_depth=75, max_leaf_nodes=41, min_samples_leaf=20)
+    pipe = ImbPipeline(steps=[("rus", rus), ("smt", smt), ("scaler", scaler), ("model", model)])
+
+    invalid_sample = True
+    while (invalid_sample):
+        try:
+            x_boot, y_boot = resample(x_train, y_train, stratify=y_train)
+            pipe.fit(x_boot, y_boot)
+            invalid_sample = False
+        except:
+            print("INVALID SAMPLE CONTINUING") 
+            continue
+
+    print(f"FIT {i + 1} COMPLETE")
+    models.append(pipe)
+
+
+print("TRAINING COMPLETE SAVING")    
+joblib.dump(models, FILE_NAME)
 
 # saving and testing save successful
-joblib.dump(pipe, FILE_NAME)
 print("SAVE SUCCESSFUL")
-
-loaded_model = joblib.load(FILE_NAME)
-assert isinstance(loaded_model, Pipeline) # tell VS code that this is an instance of the classifier for developer convenience
-print(loaded_model.predict(x_test))
