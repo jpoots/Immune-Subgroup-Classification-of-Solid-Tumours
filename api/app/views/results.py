@@ -15,7 +15,7 @@ API endpoints for getting async results. While these could be combined into one 
 
 # documentation location
 DOCUMENTATION_PATH = "../documentation"
-get_results = Blueprint("get_results", __name__)
+results = Blueprint("results", __name__)
 
 
 def celery_task_results(task_id):
@@ -49,8 +49,8 @@ def celery_task_results(task_id):
     return result, status
 
 
-@swag_from(os.path.join(DOCUMENTATION_PATH, "getresults_analyse.yaml"))
-@get_results.route("/analyse/<task_id>", methods=["GET"])
+@swag_from(os.path.join(DOCUMENTATION_PATH, "results_analyse.yaml"))
+@results.route("/analyse/<task_id>", methods=["GET"])
 def analysis_task_status(task_id):
     """
     Args:
@@ -78,8 +78,8 @@ def analysis_task_status(task_id):
     return result, status
 
 
-@swag_from(os.path.join(DOCUMENTATION_PATH, "getresults_tsne.yaml"))
-@get_results.route("/tsne/<task_id>", methods=["GET"])
+@swag_from(os.path.join(DOCUMENTATION_PATH, "results_tsne.yaml"))
+@results.route("/tsne/<task_id>", methods=["GET"])
 def tsne_task_status(task_id):
     """
     Args:
@@ -99,8 +99,8 @@ def tsne_task_status(task_id):
     return result, status
 
 
-@swag_from(os.path.join(DOCUMENTATION_PATH, "getresults_confidence.yaml"))
-@get_results.route("/confidence/<task_id>", methods=["GET"])
+@swag_from(os.path.join(DOCUMENTATION_PATH, "results_confidence.yaml"))
+@results.route("/confidence/<task_id>", methods=["GET"])
 def confidence_task_status(task_id):
     """
     Args:
